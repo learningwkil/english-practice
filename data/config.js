@@ -11,7 +11,7 @@
   desde su propio WhatsApp o correo.
 */
 window.SITE_CONFIG = {
-  whatsapp: "",
-  email: "",
+  whatsapp: "573194884943",
+  email: "learningwkil@gmail.com",
   teacherName: "Kil"
 };
