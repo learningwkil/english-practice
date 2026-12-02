@@ -6,6 +6,20 @@
   (Usa frases cortas, de 5 a 15 palabras.)
 */
 window.LISTENING = {
+  A1: [
+    "My name is Anna and I am ten years old.",
+    "I have a brother and a sister.",
+    "The cat is under the table.",
+    "She likes pizza and ice cream.",
+    "What time is it? It's half past three.",
+    "We go to school by bus.",
+    "There are five books on the desk.",
+    "He can swim and play football.",
+    "Open the window, please.",
+    "My birthday is in July.",
+    "Where is the bathroom?",
+    "I don't like the cold weather."
+  ],
   A2: [
     "I usually get up at seven o'clock.",
     "My sister lives in a small flat near the beach.",

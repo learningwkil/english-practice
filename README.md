@@ -1,56 +1,50 @@
-# English Practice A2–B1
+# English Practice A1–B1 · Learning w' Kil
 
-Página web gratuita para que los estudiantes de inglés de nivel **A2–B1** practiquen por su cuenta, en el móvil o en el ordenador.
+Página web gratuita para que los estudiantes practiquen inglés (niveles **A1, A2 y B1**) desde el celular o el computador. Usa los colores, las tipografías y el estilo de [learningwkil.com](https://learningwkil.com).
+
+**Enlace para los estudiantes:** https://learningwkil.github.io/english-practice/
 
 ## Qué incluye
 
 | Sección | Contenido |
 |---|---|
-| 📝 **Grammar** | 11 temas con explicación bilingüe, ejemplos con audio y ejercicios corregidos al instante |
-| 🗂️ **Vocabulary** | 9 temas (incluye *phrasal verbs*) con tarjetas, lista con audio y test |
-| 📖 **Reading** | 6 textos (3 de A2 y 3 de B1) con glosario, audio y preguntas |
-| 🎧 **Listening** | Dictados: el navegador lee una frase y el estudiante la escribe |
+| 👋 **Bienvenida** | Mensaje motivacional al abrir la página, con frase del día, saludo con el nombre del estudiante y racha de días |
+| 📝 **Grammar** | 30 temas (12 de A1, 13 de A2 y 5 de B1) con explicación bilingüe, ejemplos con audio y ejercicios con corrección al instante |
+| 🗂️ **Vocabulary** | 33 temas (18 de A1, 11 de A2 y 4 de B1) con tarjetas con imágenes y audio, lista y test (con preguntas de imágenes) |
+| 📖 **Reading** | 12 lecturas con audio frase por frase, glosario y preguntas |
+| 🎧 **Listening** | Dictados por nivel: el navegador lee la frase y el estudiante la escribe |
 | 🔁 **Irregular verbs** | Tabla de 72 verbos con buscador, pronunciación y práctica |
-| 📊 **Progress** | Resultados de cada estudiante, guardados en su propio dispositivo |
+| 📊 **Progress** | Racha de días, respuestas correctas y resultados por tema, guardados en el dispositivo del estudiante |
 
-No hace falta crear cuentas ni contraseñas. El progreso se guarda en el navegador de cada estudiante.
+Cada estudiante elige **un solo nivel** (A1, A2 o B1) y toda la página se adapta a él. No hay opción "todos".
+
+El audio tiene ajustes (botón 🔊 arriba a la derecha): acento británico o americano, velocidad, voz y reproducción automática en las tarjetas.
 
 ---
 
-## 1. Publicar la página (solo la primera vez)
-
-1. Entra en tu repositorio en GitHub: `https://github.com/learningwkil/english-practice`
-2. Pulsa **Settings** (Configuración), arriba a la derecha.
-3. En el menú de la izquierda, pulsa **Pages**.
-4. En **Source**, elige **Deploy from a branch**.
-5. En **Branch**, elige **main** y la carpeta **/ (root)**. Pulsa **Save**.
-6. Espera uno o dos minutos y recarga la página. Aparecerá el enlace:
-
-   **https://learningwkil.github.io/english-practice/**
-
-Ese es el enlace que tienes que compartir con tus estudiantes.
-
-## 2. Añadir o cambiar ejercicios
+## Cómo añadir o cambiar contenido
 
 Todo el contenido está en la carpeta **`data/`**. No hace falta tocar nada más.
 
 | Archivo | Qué contiene |
 |---|---|
-| `data/grammar.js` | Temas de gramática, explicaciones y ejercicios |
-| `data/vocabulary.js` | Temas de vocabulario |
-| `data/reading.js` | Textos de lectura y sus preguntas |
-| `data/listening.js` | Frases para los dictados |
+| `data/grammar-a1.js`, `grammar-a2.js`, `grammar-b1.js` | Temas de gramática por nivel |
+| `data/vocabulary-a1.js`, `vocabulary-a2.js`, `vocabulary-b1.js` | Temas de vocabulario por nivel |
+| `data/images.js` | La imagen (emoji) de cada palabra de vocabulario |
+| `data/reading-a1.js`, `reading-a2.js`, `reading-b1.js` | Lecturas por nivel |
+| `data/listening.js` | Frases de dictado (A1, A2 y B1) |
 | `data/verbs.js` | Verbos irregulares |
+| `data/motivation.js` | Frases motivacionales (una distinta cada día) |
 
 Para editar un archivo desde GitHub:
 
-1. Abre el archivo en GitHub y pulsa el icono del lápiz ✏️ (**Edit this file**).
+1. Abre el archivo y pulsa el lápiz ✏️ (**Edit this file**).
 2. Copia una línea parecida a la que quieres añadir y cambia el texto.
-3. Pulsa **Commit changes** (Guardar cambios). La página se actualiza sola en uno o dos minutos.
+3. Pulsa **Commit changes**. La página se actualiza sola en 1 o 2 minutos.
 
 ### Ejemplos
 
-**Ejercicio de elegir una opción** (`answer` es la posición de la opción correcta: la primera es 0, la segunda 1, la tercera 2):
+**Ejercicio de elegir una opción** (`answer` es la posición de la correcta: la primera es 0, la segunda 1…):
 
 ```js
 { type: "choice", q: "She ___ to school every day.", options: ["go", "goes", "going"], answer: 1, explain: "Con she añadimos -s." },
@@ -62,11 +56,19 @@ Para editar un archivo desde GitHub:
 { type: "gap", q: "I ___ (finish) my homework.", answer: ["have finished", "'ve finished"], explain: "Presente perfecto." },
 ```
 
-**Palabra de vocabulario:**
+**Palabra de vocabulario** (en `vocabulary-*.js`):
 
 ```js
 { en: "umbrella", es: "paraguas", ex: "Take an umbrella, it's raining." },
 ```
+
+**Imagen de esa palabra** (en `images.js`, la palabra debe estar escrita igual):
+
+```js
+"umbrella": "☂️",
+```
+
+Si una palabra no tiene imagen, la tarjeta muestra el icono del tema.
 
 **Frase de dictado:**
 
@@ -74,20 +76,29 @@ Para editar un archivo desde GitHub:
 "I'm going to visit my grandparents tomorrow.",
 ```
 
+**Frase motivacional** (en `motivation.js`):
+
+```js
+{ en: "Practice makes progress.", es: "La práctica trae progreso." },
+```
+
 ### Cuidado con estos detalles
 
 - Cada línea termina con una **coma** `,`.
 - Los textos van entre **comillas dobles** `"..."`. Si necesitas comillas dentro del texto, escríbelas así: `\"`.
-- Los apóstrofos (`don't`, `it's`) se pueden escribir sin problema.
-- Si la página se queda en blanco después de un cambio, casi siempre falta una coma o unas comillas. Revisa la última línea que cambiaste.
+- Si la página se queda en blanco después de un cambio, casi siempre falta una coma o unas comillas en la última línea que cambiaste.
 
-Al corregir, no se tienen en cuenta las mayúsculas ni los signos de puntuación, y las contracciones valen igual que la forma completa (`don't` = `do not`).
+Al corregir, no importan las mayúsculas ni los signos de puntuación, y las contracciones valen igual que la forma completa (`don't` = `do not`).
 
-## 3. Ver la página en tu ordenador
+## Otros archivos
 
-Descarga el repositorio (botón verde **Code → Download ZIP**), descomprímelo y abre `index.html` con doble clic.
+- `css/styles.css`: colores y diseño. Los colores principales están al principio del archivo (`--brand`, `--brand-dark`, `--cream`).
+- `js/app.js`: el funcionamiento de la página.
+- `js/icons.js`: iconos [Lucide](https://lucide.dev) (licencia ISC), guardados en el proyecto.
+- `assets/`: tu logo y el koala.
 
 ## Notas
 
-- El audio usa la voz del propio navegador. Funciona mejor en Chrome, Edge y Safari.
-- El progreso es de cada dispositivo: si un estudiante cambia de móvil o borra los datos del navegador, empieza de cero.
+- Las imágenes de las tarjetas son emojis de [Twemoji](https://github.com/twitter/twemoji) (licencia CC-BY 4.0), que se cargan desde internet. Si no hay conexión, se muestra el emoji del dispositivo.
+- El audio usa las voces del propio navegador o celular, así que la calidad depende del dispositivo. Suele sonar mejor en Chrome, Edge y Safari.
+- El progreso es de cada dispositivo: si un estudiante cambia de celular o borra los datos del navegador, empieza de cero. Tú no puedes ver sus resultados.
