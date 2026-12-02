@@ -14,7 +14,8 @@ Página web gratuita para que los estudiantes practiquen inglés (niveles **A1, 
 | 📖 **Reading** | 12 lecturas con audio frase por frase, glosario y preguntas |
 | 🎧 **Listening** | Dictados por nivel: el navegador lee la frase y el estudiante la escribe |
 | 🔁 **Irregular verbs** | Tabla de 72 verbos con buscador, pronunciación y práctica |
-| 📊 **Progress** | Racha de días, respuestas correctas y resultados por tema, guardados en el dispositivo del estudiante |
+| 🎯 **Level test** | Test opcional de 24 preguntas en 3 etapas (A1, A2, B1). Al final: nivel, resumen breve, por dónde empezar y la lista de temas para avanzar |
+| 📊 **Progress** | Racha de días, respuestas correctas y resultados por tema, guardados en el dispositivo del estudiante. Incluye código de respaldo y botón para enviarte el resultado |
 
 Cada estudiante elige **un solo nivel** (A1, A2 o B1) y toda la página se adapta a él. No hay opción "todos".
 
@@ -35,6 +36,8 @@ Todo el contenido está en la carpeta **`data/`**. No hace falta tocar nada más
 | `data/listening.js` | Frases de dictado (A1, A2 y B1) |
 | `data/verbs.js` | Verbos irregulares |
 | `data/motivation.js` | Frases motivacionales (una distinta cada día) |
+| `data/placement.js` | Las 24 preguntas del test de nivel |
+| `data/config.js` | **Tu WhatsApp y tu correo**, para el botón "Enviar mi resultado" |
 
 Para editar un archivo desde GitHub:
 
@@ -89,6 +92,19 @@ Si una palabra no tiene imagen, la tarjeta muestra el icono del tema.
 - Si la página se queda en blanco después de un cambio, casi siempre falta una coma o unas comillas en la última línea que cambiaste.
 
 Al corregir, no importan las mayúsculas ni los signos de puntuación, y las contracciones valen igual que la forma completa (`don't` = `do not`).
+
+## Test de nivel y plan de estudio
+
+- El test es **opcional**: el estudiante siempre puede elegir él mismo A1, A2 o B1. Aparece como una tarjeta en el inicio y en "Progress".
+- Tiene 3 etapas de 8 preguntas. Solo se pasa a la siguiente si se acierta lo suficiente (6 de 8 en A1, 5 de 8 en A2 y B1). Cada pregunta tiene el botón "I don't know".
+- Al terminar se muestra: el nivel, un resumen bilingüe por habilidad (gramática, vocabulario y lectura), **"Start here"** (el primer tema que debe estudiar), los temas para repasar (los que falló) y los temas para avanzar. Un tema cuenta como dominado cuando se saca 70 % o más en su práctica.
+- Para cambiar las preguntas edita `data/placement.js`. Cada pregunta indica qué tema evalúa (`topic`), y así el plan sabe qué recomendar.
+
+## Guardar el progreso y enviártelo
+
+- **Código de respaldo:** en "Progress" (y al final del plan de estudio) el estudiante puede copiar su código o descargar un archivo, y recuperarlo en otro celular o computador. Al recuperar se conserva siempre la mejor nota.
+- **Enviar a Kil:** botones de WhatsApp, correo, compartir y copiar texto con el resumen del estudiante. Para que lleguen directo a ti, escribe tu número (con código de país y solo números, por ejemplo `573001234567`) y tu correo en `data/config.js`. Si los dejas vacíos, el estudiante elige a quién enviarlo.
+- La página no guarda nada en servidores: lo que el estudiante no te envíe, tú no lo ves.
 
 ## Otros archivos
 

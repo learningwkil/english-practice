@@ -456,3 +456,41 @@ details.theory[open] > summary .ic.chev { transform: rotate(180deg); }
   .splash h1 { margin: 10px 0 8px; }
   .splash .quote { padding: 10px 14px; margin-bottom: 14px; }
 }
+
+/* ===== Test de nivel, plan de estudio, respaldo ===== */
+button.back { background: none; border: 0; cursor: pointer; font: inherit; }
+.badge.review { background: var(--orange-soft); color: #c2410c; }
+.badge.advance { background: var(--brand-100); color: var(--brand-600); }
+.test-banner { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; background: var(--brand-50); border: 1px solid var(--brand-200); border-radius: var(--radius); padding: 20px; margin-top: 22px; }
+.test-banner .txt { flex: 1; min-width: 240px; }
+.test-banner h3 { margin-bottom: 4px; }
+.test-banner p { margin: 0 0 4px; color: var(--text); font-size: .95rem; }
+.passage { background: var(--cream); border-left: 4px solid var(--brand); border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; font-size: 1.02rem; line-height: 1.75; }
+.dont-know { width: 100%; margin-top: 14px; }
+.level-hero { text-align: center; }
+.level-big { font-family: var(--font-head); font-size: clamp(3.4rem, 14vw, 5.6rem); font-weight: 800; color: var(--brand); line-height: 1; margin-bottom: 6px; }
+.stage-chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.skill-row { display: grid; grid-template-columns: minmax(96px, 130px) 1fr 52px; gap: 10px; align-items: center; margin: 10px 0 0; }
+.skill-row > span:first-child { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.skill-bar { height: 10px; background: var(--brand-100); border-radius: 999px; overflow: hidden; display: block; }
+.skill-bar > div { height: 100%; background: var(--brand); border-radius: 999px; }
+.skill-bar.weak > div { background: var(--orange); }
+.start-card { background: linear-gradient(135deg, #2a3322 0%, #3e5c29 100%); color: #fff; border-radius: var(--radius); padding: 24px; }
+.start-card h2 { color: #fff; margin: 6px 0 4px; }
+.start-card .eyebrow { color: #a7d58a; }
+.start-card p { margin: 0 0 6px; }
+.path { list-style: none; padding: 0; margin: 10px 0 0; }
+.path li { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.path li:last-child { border-bottom: 0; }
+.path .num { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-100); color: var(--brand-600); font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: .85rem; }
+.path li.done .num { background: var(--brand); color: #fff; }
+.path a { flex: 1; color: var(--ink); text-decoration: none; font-weight: 600; }
+.path a:hover { color: var(--brand); }
+.path a small { display: block; color: var(--muted); font-weight: 400; font-size: .84rem; }
+.code-area { width: 100%; min-height: 96px; border: 2px solid var(--line-strong); border-radius: 12px; padding: 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; }
+.code-area:focus { border-color: var(--brand); outline: none; }
+details.restore { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+details.restore summary { cursor: pointer; font-weight: 600; color: var(--brand-600); }
+.quiz-count { align-items: center; gap: 10px; }
+.quiz-count > span:first-child { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+button.back { white-space: nowrap; flex: none; }

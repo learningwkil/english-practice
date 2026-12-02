@@ -95,6 +95,7 @@
     p.stats.days = p.stats.days || [];
     p.stats.correct = p.stats.correct || 0;
     p.name = p.name || "";
+    p.test = p.test || null;
     return p;
   }
   function saveProgress() {
@@ -615,7 +616,7 @@
 
     html += '<section class="section" id="levels"><div class="section-inner"><div class="section-head">' +
       '<span class="eyebrow">Step 1 · Paso 1</span><h2>Choose your level</h2>' + es("Elige tu nivel. Toda la página se adapta a él. Puedes cambiarlo cuando quieras.") + "</div>" +
-      '<div class="grid three" id="level-grid">' + levelCards() + "</div></div></section>";
+      '<div class="grid three" id="level-grid">' + levelCards() + "</div>" + testBanner() + "</div></section>";
 
     html += '<section class="section cream"><div class="section-inner"><div class="section-head">' +
       '<span class="eyebrow">Step 2 · Paso 2</span><h2>What do you want to practise today?</h2>' + es("¿Qué quieres practicar hoy?") + "</div>" +
@@ -1132,14 +1133,19 @@
       return '<div class="card" style="margin:0">' + badge(lv.id) + "<h3 style=\"margin-top:8px\">" + lv.en + ' <span class="es-inline">/ ' + lv.es + "</span></h3>" +
         '<div class="mini-bar" style="width:100%"><div style="width:' + st.pct + '%"></div></div><p class="muted" style="margin:6px 0 0;font-size:.9rem">' + st.done + " / " + st.total + " topics · " + st.pct + "%</p></div>";
     }).join("") + "</div>";
+    html += '<div class="card"><h3>' + ic("target") + ' Level test <span class="es-inline">/ Test de nivel</span></h3>' +
+      (progress.test ? "<p>Your last result: <strong>" + levelOf(progress.test) + "</strong> · " + progress.test.correct + "/" + progress.test.total + " (" + esc(progress.test.date) + ")</p>" + '<div class="btn-row" style="margin-top:0"><a class="btn sm" href="#/plan">My study plan / Mi plan</a><a class="btn secondary sm" href="#/test">Retake / Repetir</a></div>'
+        : "<p>Find your level and get a study plan.</p>" + es("Descubre tu nivel y recibe un plan de estudio.") + '<div class="btn-row" style="margin-top:0"><a class="btn sm" href="#/test">Take the test / Hacer el test</a></div>') + "</div>";
     html += section("spell-check", "Grammar / Gramática", GRAMMAR.map(function (t) { return [t.title.en, "grammar", t.id, "#/grammar/" + t.id, t.level]; }));
     html += section("languages", "Vocabulary / Vocabulario", VOCAB.map(function (t) { return [t.title.en, "vocab", t.id, "#/vocabulary/" + t.id + "/quiz", t.level]; }));
     html += section("book-open", "Reading / Lectura", READING.map(function (t) { return [t.title, "reading", t.id, "#/reading/" + t.id, t.level]; }));
     html += '<div class="card"><h3>' + ic("repeat") + ' Irregular verbs / Verbos irregulares</h3><p>' +
       (progress.verbs.rounds ? "Best score / Mejor resultado: <strong>" + progress.verbs.best + "%</strong> · Rounds / Rondas: " + progress.verbs.rounds : '<span class="muted">Not started yet / Aún no has empezado</span>') + "</p></div>";
+    html += shareCards();
     html += '<div class="card"><h3>' + ic("circle-x") + ' Reset / Borrar</h3><p class="muted">Delete all your progress on this device. / Borra todo tu progreso en este dispositivo.</p>' +
       '<button type="button" class="btn secondary sm" data-act="reset">Reset progress / Borrar progreso</button></div>';
     main.innerHTML = html;
+    bindShare(main);
     main.querySelector('[data-act="reset"]').addEventListener("click", function () {
       if (confirm("Delete all progress? / ¿Borrar todo el progreso?")) {
         progress = fillProgress({});
@@ -1158,6 +1164,442 @@
              : '<span class="muted">—</span>') + "</li>";
       }).join("") + "</ul></div>";
     }
+  }
+
+  /* ---------- Test de nivel, plan de estudio, respaldo y envío ---------- */
+  var PLACEMENT = window.PLACEMENT || [];
+  var CONFIG = window.SITE_CONFIG || {};
+  var LEVEL_TEXT = {
+    A1: { en: "You understand and use familiar everyday words and very basic phrases.", es: "Entiendes y usas palabras de uso diario y frases muy básicas." },
+    A2: { en: "You can talk about routines, the past and plans with simple sentences.", es: "Puedes hablar de rutinas, del pasado y de planes con frases sencillas." },
+    B1: { en: "You can deal with most situations and give opinions, reasons and plans.", es: "Puedes desenvolverte en la mayoría de situaciones y dar opiniones, razones y planes." }
+  };
+  var SKILLS = {
+    grammar: { icon: "spell-check", en: "Grammar", es: "gramática", key: "grammar", route: "#/grammar/" },
+    vocab: { icon: "languages", en: "Vocabulary", es: "vocabulario", key: "vocab", route: "#/vocabulary/" },
+    reading: { icon: "book-open", en: "Reading", es: "lectura", key: "reading", route: "#/reading/" }
+  };
+  function lookup(skill, id) {
+    var list = skill === "grammar" ? GRAMMAR : skill === "vocab" ? VOCAB : READING;
+    var it = list.filter(function (x) { return x.id === id; })[0];
+    if (!it) return null;
+    return {
+      skill: skill, id: id, level: it.level,
+      title: skill === "reading" ? it.title : it.title.en,
+      es: skill === "reading" ? "" : it.title.es,
+      href: SKILLS[skill].route + id
+    };
+  }
+  function topicsOfLevel(lv) {
+    var out = [];
+    [["grammar", GRAMMAR], ["vocab", VOCAB], ["reading", READING]].forEach(function (p) {
+      p[1].forEach(function (it) {
+        if (it.level !== lv) return;
+        var l = lookup(p[0], it.id);
+        if (l) out.push(l);
+      });
+    });
+    return out;
+  }
+  function mastered(item) {
+    var p = progress[SKILLS[item.skill].key][item.id];
+    return !!p && p.best >= 70;
+  }
+  // El nivel mostrado y el nivel que debe estudiar para avanzar
+  function levelOf(t) { return t.passed.length >= 3 ? "B1" : t.passed.length === 2 ? "A2" : "A1"; }
+  function focusLevel(t) { return t.passed.length === 0 ? "A1" : t.passed.length === 1 ? "A2" : "B1"; }
+  function buildPath(t) {
+    var seen = {}, review = [], advance = [];
+    t.missed.forEach(function (m) {
+      var it = lookup(m.skill, m.id);
+      if (it && !seen[m.skill + m.id]) { seen[m.skill + m.id] = 1; review.push(it); }
+    });
+    topicsOfLevel(focusLevel(t)).forEach(function (it) {
+      if (!seen[it.skill + it.id]) { seen[it.skill + it.id] = 1; advance.push(it); }
+    });
+    return { review: review, advance: advance };
+  }
+  function skillList(keys, lang) {
+    return keys.map(function (k) { return lang === "es" ? SKILLS[k].es : SKILLS[k].en.toLowerCase(); }).join(lang === "es" ? " y " : " and ");
+  }
+  function summaryText(t) {
+    var strong = [], weak = [];
+    Object.keys(t.skills).forEach(function (k) {
+      var c = t.skills[k];
+      if (!c[1]) return;
+      var r = c[0] / c[1];
+      if (r >= 0.75) strong.push(k); else if (r < 0.5) weak.push(k);
+    });
+    var en = "You answered " + t.correct + " of " + t.total + " questions correctly.";
+    var esT = "Contestaste bien " + t.correct + " de " + t.total + " preguntas.";
+    if (strong.length) { en += " You are strong in " + skillList(strong, "en") + "."; esT += " Vas muy bien en " + skillList(strong, "es") + "."; }
+    if (weak.length) { en += " You should improve " + skillList(weak, "en") + "."; esT += " Debes reforzar " + skillList(weak, "es") + "."; }
+    if (t.passed.length === 0) { en += " You are at the very beginning, and that is great: start with A1, one step at a time."; esT += " Estás empezando, ¡y eso es genial! Comienza por A1, paso a paso."; }
+    else if (t.passed.length >= 3) { en += " You passed all the stages. Keep reinforcing B1 to speak with more confidence."; esT += " Superaste todas las etapas. Sigue reforzando B1 para hablar con más confianza."; }
+    return { en: en, es: esT };
+  }
+
+  function testBanner() {
+    var t = progress.test;
+    if (!t) {
+      return '<div class="test-banner"><span class="ic-box brand">' + ic("target") + '</span><div class="txt"><h3>Not sure which level to choose? <span class="es-inline">/ ¿No sabes qué nivel elegir?</span></h3>' +
+        "<p>Take the free level test (about 8 minutes) and get a study plan. It is optional: you can always pick any level yourself.</p>" +
+        es("Haz el test de nivel gratis (unos 8 minutos) y recibe un plan de estudio. Es opcional: siempre puedes elegir tú el nivel que quieras.") + "</div>" +
+        '<a class="btn" href="#/test">Take the test / Hacer el test ' + ic("arrow-right") + "</a></div>";
+    }
+    return '<div class="test-banner"><span class="ic-box brand">' + ic("trophy") + '</span><div class="txt"><h3>Your last test: level ' + levelOf(t) + ' <span class="es-inline">/ Tu último test: nivel ' + levelOf(t) + "</span></h3>" +
+      "<p>See your summary and what to study next, or take the test again.</p>" + es("Mira tu resumen y qué estudiar ahora, o repite el test.") + "</div>" +
+      '<div class="btn-row" style="margin:0"><a class="btn" href="#/plan">My study plan / Mi plan</a><a class="btn secondary" href="#/test">Retake / Repetir</a></div></div>';
+  }
+
+  /* --- Test --- */
+  function pageTest() {
+    layout("page");
+    setTitle("Level test");
+    var last = progress.test;
+    var html = pageHead({ eyebrow: "Level test · Test de nivel", title: "Find your level", es: "Descubre tu nivel y recibe un resumen y un plan de estudio personalizado." }) +
+      '<div class="card"><div class="grid three" style="gap:14px">' +
+      testPoint("target", "brand", "24 questions, 3 stages", "24 preguntas, 3 etapas", "A1, A2 and B1. You only continue if you do well, so you never answer questions that are too hard.", "A1, A2 y B1. Solo continúas si vas bien, así nunca contestas preguntas demasiado difíciles.") +
+      testPoint("lightbulb", "amber", "Be honest", "Sé sincero", "No dictionary or translator. If you are not sure, press “I don't know”. It is OK!", "Sin diccionario ni traductor. Si no estás seguro, pulsa “No lo sé”. ¡Está bien!") +
+      testPoint("trending-up", "green", "Your result", "Tu resultado", "Your level, a short summary and exactly what to study first.", "Tu nivel, un resumen breve y qué estudiar primero.") +
+      "</div>" +
+      '<div class="btn-row"><button type="button" class="btn" id="test-start">Start the test / Empezar ' + ic("arrow-right") + "</button>" +
+      (last ? '<a class="btn secondary" href="#/plan">See my last result / Ver mi último resultado</a>' : "") +
+      '<a class="btn secondary" href="#/">Not now / Ahora no</a></div>' +
+      '<p class="hint">You can leave at any time and choose any level yourself. / Puedes salir cuando quieras y elegir tú el nivel que prefieras.</p></div>' +
+      '<div id="test-box"></div>';
+    main.innerHTML = html;
+    function testPoint(icon, color, en, esT, d, de) {
+      return '<div><span class="ic-box sm ' + color + '">' + ic(icon) + '</span><h3 style="margin-top:10px">' + en + ' <span class="es-inline">/ ' + esT + "</span></h3><p class=\"muted\" style=\"margin:0\">" + esc(d) + "</p>" + es(de) + "</div>";
+    }
+    document.getElementById("test-start").addEventListener("click", function () {
+      main.innerHTML = '<div id="test-box"></div>';
+      runTest(document.getElementById("test-box"));
+      window.scrollTo(0, 0);
+    });
+  }
+
+  function runTest(box) {
+    var si = 0, qi = 0, stageCorrect = 0;
+    var answers = [], passed = [], scores = {};
+    var totalQ = PLACEMENT.reduce(function (n, s) { return n + s.questions.length; }, 0);
+    var shuffled = null;
+
+    function render() {
+      var st = PLACEMENT[si];
+      var q = st.questions[qi];
+      shuffled = shuffle(q.options.map(function (o, i) { return { o: o, i: i }; }));
+      var pct = Math.round(answers.length / totalQ * 100);
+      var html = '<div class="card" aria-live="polite">' +
+        '<div class="quiz-count"><span>' + badge(st.level) + " Stage " + st.level + " · Question " + (qi + 1) + " / " + st.questions.length + '</span><button type="button" class="back" style="margin:0" data-act="exit">' + ic("x") + " Exit / Salir</button></div>" +
+        '<div class="progressbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div style="width:' + pct + '%"></div></div>' +
+        (q.text ? '<div class="passage">' + esc(q.text) + "</div>" : "") +
+        '<p class="question">' + blanks(q.q) + "</p>" +
+        '<div class="options">' + shuffled.map(function (s, k) {
+          return '<button type="button" class="option" data-k="' + k + '"><span class="key">' + String.fromCharCode(65 + k) + "</span><span>" + esc(s.o) + "</span></button>";
+        }).join("") + "</div>" +
+        '<button type="button" class="btn secondary dont-know" data-act="idk">' + ic("circle-help") + " I don't know / No lo sé</button></div>";
+      box.innerHTML = html;
+      box.querySelectorAll(".option").forEach(function (b) {
+        b.addEventListener("click", function () { answer(parseInt(b.getAttribute("data-k"), 10)); });
+      });
+      box.querySelector('[data-act="idk"]').addEventListener("click", function () { answer(-1); });
+      box.querySelector('[data-act="exit"]').addEventListener("click", function () {
+        if (confirm("Leave the test? Your answers will not be saved. / ¿Salir del test? No se guardarán tus respuestas.")) { document.removeEventListener("keydown", onKey); location.hash = "#/"; }
+      });
+    }
+
+    function answer(k) {
+      var st = PLACEMENT[si];
+      var q = st.questions[qi];
+      var ok = k >= 0 && shuffled[k].i === q.answer;
+      answers.push({ skill: q.skill, topic: q.topic, ok: ok });
+      if (ok) stageCorrect++;
+      qi++;
+      if (qi < st.questions.length) { render(); return; }
+      scores[st.level] = stageCorrect;
+      var pass = stageCorrect >= st.pass;
+      if (pass) passed.push(st.level);
+      if (pass && si + 1 < PLACEMENT.length) { transition(st.level, stageCorrect, st.questions.length); return; }
+      finish();
+    }
+
+    function transition(level, score, total) {
+      var next = PLACEMENT[si + 1].level;
+      box.innerHTML = '<div class="card result"><div class="trophy">' + ic("party-popper") + "</div>" +
+        "<h2>Stage " + level + " completed: " + score + " / " + total + "</h2>" + es("Etapa " + level + " completada: " + score + " de " + total) +
+        "<p style=\"margin-top:10px\">Great job! Let's try stage " + next + ".</p>" + es("¡Muy bien! Vamos con la etapa " + next + ".") +
+        '<div class="btn-row" style="justify-content:center"><button type="button" class="btn" data-act="go">Continue / Continuar ' + ic("arrow-right") + "</button></div></div>";
+      box.querySelector('[data-act="go"]').addEventListener("click", function () { si++; qi = 0; stageCorrect = 0; render(); window.scrollTo(0, 0); });
+    }
+
+    function finish() {
+      document.removeEventListener("keydown", onKey);
+      var skills = { grammar: [0, 0], vocab: [0, 0], reading: [0, 0] };
+      var missed = [], seen = {};
+      var correct = 0;
+      answers.forEach(function (a) {
+        skills[a.skill][1]++;
+        if (a.ok) { skills[a.skill][0]++; correct++; }
+        else if (!seen[a.skill + a.topic]) { seen[a.skill + a.topic] = 1; missed.push({ skill: a.skill, id: a.topic }); }
+      });
+      progress.test = { date: dayKey(new Date()), passed: passed, scores: scores, correct: correct, total: answers.length, skills: skills, missed: missed };
+      setLevel(focusLevel(progress.test));
+      markPractice(0);
+      if (passed.length) confetti();
+      location.hash = "#/plan";
+    }
+
+    function onKey(e) {
+      if (!document.body.contains(box)) { document.removeEventListener("keydown", onKey); return; }
+      var opts = box.querySelectorAll(".option");
+      if (!opts.length) return;
+      var k = -1;
+      if (e.key >= "1" && e.key <= "9") k = parseInt(e.key, 10) - 1;
+      else if (/^[a-dA-D]$/.test(e.key)) k = e.key.toLowerCase().charCodeAt(0) - 97;
+      if (k >= 0 && k < opts.length) answer(k);
+    }
+    document.addEventListener("keydown", onKey);
+    render();
+  }
+
+  /* --- Plan de estudio (resultado del test) --- */
+  function pagePlan() {
+    layout("page");
+    setTitle("My study plan");
+    var t = progress.test;
+    if (!t) {
+      main.innerHTML = pageHead({ eyebrow: "Study plan · Plan de estudio", title: "My study plan", es: "Todavía no has hecho el test de nivel." }) +
+        '<div class="card"><p>Take the level test to get your level, a short summary and a personalised study plan.</p>' + es("Haz el test de nivel para recibir tu nivel, un resumen breve y un plan de estudio personalizado.") +
+        '<div class="btn-row"><a class="btn" href="#/test">Take the test / Hacer el test ' + ic("arrow-right") + '</a><a class="btn secondary" href="#/">Choose my level myself / Elegir yo mi nivel</a></div></div>';
+      return;
+    }
+    var lv = levelOf(t), focus = focusLevel(t);
+    var sum = summaryText(t);
+    var path = buildPath(t);
+    var start = path.review.concat(path.advance).filter(function (it) { return !mastered(it); })[0] || null;
+
+    var html = pageHead({ eyebrow: "Study plan · Plan de estudio", title: "Your level: " + lv, es: "Resultado del test del " + t.date + ". Puedes repetirlo cuando quieras." });
+
+    html += '<div class="card level-hero"><div class="level-big">' + lv + "</div>" +
+      (t.passed.length === 0 ? '<span class="badge A1">Starting / Empezando</span>' : badge(lv)) +
+      "<p style=\"margin-top:12px\">" + esc(LEVEL_TEXT[lv].en) + "</p>" + es(LEVEL_TEXT[lv].es) +
+      '<div class="stage-chips" style="margin-top:12px">' + PLACEMENT.map(function (s) {
+        var sc = t.scores[s.level];
+        if (sc === undefined) return '<span class="badge">' + s.level + " · —</span>";
+        return '<span class="badge ' + (t.passed.indexOf(s.level) >= 0 ? "done" : "review") + '">' + s.level + " · " + sc + "/" + s.questions.length + "</span>";
+      }).join("") + "</div></div>";
+
+    html += '<div class="card"><h3>' + ic("sparkles") + ' Short summary <span class="es-inline">/ Resumen breve</span></h3><p>' + esc(sum.en) + "</p>" + es(sum.es) +
+      Object.keys(SKILLS).map(function (k) {
+        var c = t.skills[k];
+        if (!c || !c[1]) return "";
+        var r = Math.round(c[0] / c[1] * 100);
+        return '<div class="skill-row"><span>' + ic(SKILLS[k].icon) + " " + SKILLS[k].en + '</span><span class="skill-bar' + (r < 50 ? " weak" : "") + '"><div style="width:' + r + '%"></div></span><strong>' + c[0] + "/" + c[1] + "</strong></div>";
+      }).join("") + "</div>";
+
+    if (start) {
+      html += '<div class="start-card"><span class="eyebrow">Start here · Empieza aquí</span><h2>' + esc(start.title) + "</h2>" +
+        (start.es ? '<p class="es" lang="es" style="color:#cbd8c0">' + esc(start.es) + "</p>" : "") +
+        '<p style="color:#d6e2cc">' + badge(start.level) + " " + esc(SKILLS[start.skill].en) + " · " + (path.review.indexOf(start) >= 0 ? "Review it first, you missed it in the test. / Repásalo primero: fallaste en el test." : "This is the next step to move forward. / Este es el siguiente paso para avanzar.") + "</p>" +
+        '<div class="btn-row"><a class="btn light" href="' + start.href + '">Start / Empezar ' + ic("arrow-right") + "</a></div></div><div style=\"height:18px\"></div>";
+    } else {
+      html += '<div class="card"><h3>' + ic("trophy") + " You have mastered everything in your plan! / ¡Dominas todo tu plan!</h3><p>Retake the test or explore another level.</p>" + es("Repite el test o explora otro nivel.") + "</div>";
+    }
+
+    function list(items, label, esLabel, cls, count) {
+      if (!items.length) return "";
+      var shown = items.slice(0, count || items.length);
+      return '<div class="card"><h3>' + label + ' <span class="es-inline">/ ' + esLabel + '</span></h3><ol class="path">' + shown.map(function (it, n) {
+        var p = progress[SKILLS[it.skill].key][it.id];
+        var done = mastered(it);
+        return '<li class="' + (done ? "done" : "") + '"><span class="num">' + (done ? ic("circle-check") : n + 1) + '</span><a href="' + it.href + '">' + esc(it.title) +
+          "<small>" + esc(SKILLS[it.skill].en) + " · " + it.level + (it.es ? " · " + esc(it.es) : "") + "</small></a>" +
+          (p ? '<span class="badge ' + (done ? "done" : "review") + '">' + p.best + "%</span>" : '<span class="badge ' + cls + '">' + (cls === "review" ? "Review" : "Next") + "</span>") + "</li>";
+      }).join("") + "</ol>" + (items.length > shown.length ? '<p class="hint">+ ' + (items.length - shown.length) + " more topics in level " + focus + ". / más temas en el nivel " + focus + ".</p>" : "") + "</div>";
+    }
+    html += list(path.review, ic("rotate-ccw") + " Review first", "Repasa primero", "review");
+    html += list(path.advance, ic("trending-up") + " To move forward: level " + focus, "Para avanzar: nivel " + focus, "advance", 12);
+
+    html += '<div class="card"><h3>' + ic("map") + ' Study freely <span class="es-inline">/ Estudia libremente</span></h3>' +
+      "<p>This plan is only a guide. You can study any level you want.</p>" + es("Este plan es solo una guía. Puedes estudiar el nivel que quieras.") +
+      '<div class="btn-row"><a class="btn secondary sm" href="#/">Choose another level / Elegir otro nivel</a><a class="btn secondary sm" href="#/test">' + ic("rotate-ccw") + " Retake the test / Repetir el test</a></div></div>";
+
+    html += shareCards();
+    main.innerHTML = html;
+    bindShare(main);
+  }
+
+  /* --- Respaldo del progreso y envío al profesor --- */
+  function toB64(str) {
+    var bytes = new TextEncoder().encode(str), bin = "";
+    bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
+  function fromB64(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function exportCode() { return "EP1-" + toB64(JSON.stringify({ v: 1, progress: progress, level: levelFilter })); }
+  function safeKey(k) { return k !== "__proto__" && k !== "constructor" && k !== "prototype"; }
+  function num(n, max) { n = Number(n); return isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; }
+  // Une el progreso importado con el actual, conservando siempre la mejor nota
+  function mergeProgress(src) {
+    ["grammar", "vocab", "reading"].forEach(function (sec) {
+      var from = src[sec];
+      if (!from || typeof from !== "object") return;
+      Object.keys(from).forEach(function (id) {
+        if (!safeKey(id) || !from[id] || typeof from[id] !== "object") return;
+        var best = num(from[id].best, 100);
+        var cur = progress[sec][id];
+        if (!cur || best > cur.best) {
+          progress[sec][id] = { best: best, score: num(from[id].score, 1000), total: num(from[id].total, 1000), date: String(from[id].date || "").slice(0, 10) };
+        }
+      });
+    });
+    if (src.listening && typeof src.listening === "object") {
+      Object.keys(src.listening).forEach(function (lv) {
+        if (!safeKey(lv) || !Array.isArray(src.listening[lv])) return;
+        var cur = progress.listening[lv] = progress.listening[lv] || [];
+        src.listening[lv].forEach(function (n) { n = parseInt(n, 10); if (isFinite(n) && cur.indexOf(n) === -1) cur.push(n); });
+      });
+    }
+    if (src.verbs && typeof src.verbs === "object") {
+      progress.verbs.best = Math.max(progress.verbs.best || 0, num(src.verbs.best, 100));
+      progress.verbs.rounds = Math.max(progress.verbs.rounds || 0, num(src.verbs.rounds, 100000));
+    }
+    if (src.stats && typeof src.stats === "object") {
+      (Array.isArray(src.stats.days) ? src.stats.days : []).forEach(function (d) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d) && progress.stats.days.indexOf(d) === -1) progress.stats.days.push(d);
+      });
+      progress.stats.days.sort();
+      progress.stats.correct = Math.max(progress.stats.correct, num(src.stats.correct, 1000000));
+    }
+    if (!progress.name && typeof src.name === "string") progress.name = src.name.slice(0, 24);
+    var t = src.test;
+    if (t && typeof t === "object" && Array.isArray(t.passed) && Array.isArray(t.missed) && t.skills && t.scores) {
+      if (!progress.test || String(t.date) > String(progress.test.date)) {
+        progress.test = {
+          date: String(t.date).slice(0, 10),
+          passed: t.passed.filter(function (x) { return x === "A1" || x === "A2" || x === "B1"; }),
+          scores: { A1: num(t.scores.A1, 8), A2: num(t.scores.A2, 8), B1: num(t.scores.B1, 8) },
+          correct: num(t.correct, 24), total: num(t.total, 24),
+          skills: {
+            grammar: [num(t.skills.grammar && t.skills.grammar[0], 24), num(t.skills.grammar && t.skills.grammar[1], 24)],
+            vocab: [num(t.skills.vocab && t.skills.vocab[0], 24), num(t.skills.vocab && t.skills.vocab[1], 24)],
+            reading: [num(t.skills.reading && t.skills.reading[0], 24), num(t.skills.reading && t.skills.reading[1], 24)]
+          },
+          missed: t.missed.filter(function (m) { return m && SKILLS[m.skill] && typeof m.id === "string" && lookup(m.skill, m.id); }).map(function (m) { return { skill: m.skill, id: m.id }; })
+        };
+        // Etapas que no se hicieron se muestran sin nota
+        ["A1", "A2", "B1"].forEach(function (lv) { if (!t.scores || t.scores[lv] === undefined) delete progress.test.scores[lv]; });
+      }
+    }
+    saveProgress();
+  }
+  function importData(text) {
+    var d;
+    try {
+      text = String(text).trim();
+      d = JSON.parse(text.indexOf("EP1-") === 0 ? fromB64(text.slice(4).replace(/\s+/g, "")) : text);
+    } catch (e) { return false; }
+    if (!d || typeof d !== "object" || !d.progress || typeof d.progress !== "object") return false;
+    mergeProgress(d.progress);
+    if (d.level === "A1" || d.level === "A2" || d.level === "B1") setLevel(d.level);
+    return true;
+  }
+  function reportText() {
+    var t = progress.test;
+    var done = levelStats("A1").done + levelStats("A2").done + levelStats("B1").done;
+    var lines = ["English Practice A1–B1 · Learning w' Kil", "Student / Estudiante: " + (progress.name || "—")];
+    if (t) {
+      lines.push("Level test / Test de nivel (" + t.date + "): " + levelOf(t) + (t.passed.length === 0 ? " (starting / empezando)" : "") + " · " + t.correct + "/" + t.total);
+      var miss = t.missed.map(function (m) { var l = lookup(m.skill, m.id); return l ? l.title : ""; }).filter(Boolean);
+      if (miss.length) lines.push("To review / Por repasar: " + miss.join(", "));
+    } else lines.push("Level test / Test de nivel: not taken yet / aún no lo hace");
+    lines.push("Topics completed / Temas completados: " + done);
+    lines.push("Correct answers / Respuestas correctas: " + progress.stats.correct + " · Streak / Racha: " + streak());
+    return lines.join("\n");
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy") ? resolve() : reject(); } catch (e) { reject(e); }
+      document.body.removeChild(ta);
+    });
+  }
+  function shareCards() {
+    var wa = "https://wa.me/" + String(CONFIG.whatsapp || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(reportText());
+    var mail = "mailto:" + (CONFIG.email || "") + "?subject=" + encodeURIComponent("English Practice · " + (progress.name || "my progress")) + "&body=" + encodeURIComponent(reportText());
+    var teacher = esc(CONFIG.teacherName || "Kil");
+    return '<div class="card" id="send-card"><h3>' + ic("message-circle") + " Send my result to " + teacher + ' <span class="es-inline">/ Enviar mi resultado a ' + teacher + "</span></h3>" +
+      "<p>Share your level and progress with your teacher so he can help you better.</p>" + es("Comparte tu nivel y tu progreso con tu profesor para que pueda ayudarte mejor.") +
+      '<div class="btn-row"><a class="btn sm" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' +
+      '<a class="btn secondary sm" href="' + mail + '">Email</a>' +
+      (navigator.share ? '<button type="button" class="btn secondary sm" data-act="share">' + ic("arrow-right") + " Share / Compartir</button>" : "") +
+      '<button type="button" class="btn secondary sm" data-act="copy-report">Copy text / Copiar texto</button></div>' +
+      '<p class="hint" id="share-msg" aria-live="polite"></p></div>' +
+      '<div class="card" id="backup-card"><h3>' + ic("bookmark") + ' Save your progress <span class="es-inline">/ Guarda tu progreso</span></h3>' +
+      "<p>Your progress is saved on this device. To continue on another phone or computer, copy your code or download the file, and restore it there.</p>" +
+      es("Tu progreso se guarda en este dispositivo. Para seguir en otro celular o computador, copia tu código o descarga el archivo y recupéralo allí.") +
+      '<div class="btn-row"><button type="button" class="btn sm" data-act="copy-code">Copy my code / Copiar mi código</button>' +
+      '<button type="button" class="btn secondary sm" data-act="download">Download file / Descargar archivo</button></div>' +
+      '<p class="hint" id="backup-msg" aria-live="polite"></p>' +
+      '<details class="restore"><summary>Restore my progress / Recuperar mi progreso</summary>' +
+      '<label for="code-in" class="es-inline" style="display:block;margin:10px 0 6px">Paste your code / Pega tu código</label>' +
+      '<textarea id="code-in" class="code-area" placeholder="EP1-..." spellcheck="false" autocomplete="off"></textarea>' +
+      '<div class="btn-row"><button type="button" class="btn sm" data-act="restore">Restore / Recuperar</button>' +
+      '<label class="btn secondary sm" for="file-in" style="cursor:pointer">Load file / Cargar archivo</label>' +
+      '<input type="file" id="file-in" accept=".json,.txt,application/json,text/plain" hidden></div>' +
+      '<p class="hint" id="restore-msg" aria-live="polite"></p></details></div>';
+  }
+  function bindShare(root) {
+    var msg = root.querySelector("#share-msg");
+    var rmsg = root.querySelector("#restore-msg");
+    var bmsg = root.querySelector("#backup-msg");
+    function say(el, text) { if (el) el.textContent = text; }
+    root.querySelectorAll("[data-act]").forEach(function (b) {
+      var act = b.getAttribute("data-act");
+      if (act === "copy-report") b.addEventListener("click", function () {
+        copyText(reportText()).then(function () { say(msg, "Copied! / ¡Copiado!"); }, function () { say(msg, "Could not copy. / No se pudo copiar."); });
+      });
+      if (act === "share") b.addEventListener("click", function () {
+        navigator.share({ title: "English Practice", text: reportText() }).catch(function () { /* cancelado */ });
+      });
+      if (act === "copy-code") b.addEventListener("click", function () {
+        copyText(exportCode()).then(function () { say(bmsg, "Code copied. Save it somewhere safe. / Código copiado. Guárdalo en un lugar seguro."); }, function () { say(bmsg, "Could not copy. Use “Download file”. / No se pudo copiar. Usa “Descargar archivo”."); });
+      });
+      if (act === "download") b.addEventListener("click", function () {
+        var blob = new Blob([exportCode()], { type: "text/plain" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "english-practice-progress.txt";
+        document.body.appendChild(a); a.click();
+        say(bmsg, "File downloaded. / Archivo descargado.");
+        setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+      });
+      if (act === "restore") b.addEventListener("click", function () {
+        var ok = importData(root.querySelector("#code-in").value);
+        say(rmsg, ok ? "Progress restored! / ¡Progreso recuperado!" : "That code is not valid. / Ese código no es válido.");
+        if (ok) setTimeout(function () { route(); }, 700);
+      });
+    });
+    var file = root.querySelector("#file-in");
+    if (file) file.addEventListener("change", function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var ok = importData(reader.result);
+        say(rmsg, ok ? "Progress restored! / ¡Progreso recuperado!" : "That file is not valid. / Ese archivo no es válido.");
+        if (ok) setTimeout(function () { route(); }, 700);
+      };
+      reader.readAsText(f);
+    });
   }
 
   function notFound() {
@@ -1233,6 +1675,8 @@
       case "listening": parts[1] ? pageListening(parts[1]) : pageListeningHome(); break;
       case "verbs": pageVerbs(parts[1]); break;
       case "progress": pageProgress(); break;
+      case "test": pageTest(); break;
+      case "plan": pagePlan(); break;
       default: notFound();
     }
     document.querySelectorAll("[data-nav]").forEach(function (a) {
